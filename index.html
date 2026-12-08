@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KOUR Production Dashboard</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#14171f;--mu:#6b7280;--bd:#e3e6ec;--ac:#0f766e;--ac2:#e6f4f2;--bad:#b91c1c;--ok:#15803d;--warn:#b45309}
+@media(prefers-color-scheme:dark){:root:not([data-t=light]){--bg:#0e1116;--card:#171b22;--tx:#e8eaf0;--mu:#8b93a3;--bd:#262c37;--ac:#2dd4bf;--ac2:#12302d;--bad:#f87171;--ok:#4ade80;--warn:#fbbf24}}
+:root[data-t=dark]{--bg:#0e1116;--card:#171b22;--tx:#e8eaf0;--mu:#8b93a3;--bd:#262c37;--ac:#2dd4bf;--ac2:#12302d;--bad:#f87171;--ok:#4ade80;--warn:#fbbf24}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+nav{background:var(--card);border-right:1px solid var(--bd);padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+nav h1{font-size:16px;margin:0 6px 14px;letter-spacing:.5px}nav h1 span{color:var(--ac)}
+nav a{display:block;padding:8px 10px;border-radius:8px;color:var(--mu);cursor:pointer;margin-bottom:2px}
+nav a:hover{background:var(--bg)}nav a.on{background:var(--ac2);color:var(--ac);font-weight:600}
+main{padding:18px;min-width:0}
+.top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.top h2{margin:0;font-size:20px;flex:1}
+.btn{border:1px solid var(--bd);background:var(--card);padding:7px 12px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--ac)}.btn.p{background:var(--ac);color:#fff;border-color:var(--ac)}.btn.d{color:var(--bad)}.btn.s{padding:3px 8px;font-size:12px}
+input,select,textarea{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;width:100%}
+.sync{display:flex;align-items:center;gap:6px;color:var(--mu);font-size:12px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mu)}.dot.on{background:var(--ok);animation:p 2s infinite}.dot.err{background:var(--bad)}
+@keyframes p{50%{opacity:.35}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+.kpi b{display:block;font-size:26px;margin-top:2px}.kpi small{color:var(--mu)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.card h3{margin:0 0 10px;font-size:13px;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
+.bar{display:grid;grid-template-columns:110px 1fr 56px;gap:8px;align-items:center;margin:5px 0;font-size:12px}
+.bar i{display:block;height:10px;border-radius:5px;background:var(--ac)}.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tw{overflow:auto;border:1px solid var(--bd);border-radius:12px;background:var(--card);max-height:70vh}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+th{position:sticky;top:0;background:var(--card);cursor:pointer;color:var(--mu);font-size:12px;z-index:1}tr:hover td{background:var(--bg)}
+.tag{padding:2px 8px;border-radius:99px;background:var(--ac2);color:var(--ac);font-size:12px}
+.tools{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}.tools input{max-width:300px}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:14px;z-index:9}.modal.on{display:flex}
+.mb{background:var(--card);border-radius:14px;padding:18px;width:620px;max-width:100%;max-height:92vh;overflow:auto}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fg label{font-size:12px;color:var(--mu)}
+#toast{position:fixed;bottom:16px;right:16px;display:flex;flex-direction:column;gap:8px;z-index:20}
+#toast div{background:var(--tx);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px}#toast .e{background:var(--bad);color:#fff}
+.login{max-width:380px;margin:9vh auto;padding:0 14px}.login .card{display:grid;gap:10px}
+@media(max-width:800px){.app{grid-template-columns:1fr}nav{position:static;height:auto;display:flex;overflow:auto;gap:4px;border-right:0;border-bottom:1px solid var(--bd)}nav h1{display:none}nav a{white-space:nowrap}.fg{grid-template-columns:1fr}}
+</style></head><body>
+<div id="root"></div><div class="modal" id="modal"><div class="mb" id="mb"></div></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS=localStorage,S={url:LS.kUrl||'',token:LS.kTok||'',user:LS.kUser?JSON.parse(LS.kUser):null,data:{},hash:{},mod:(location.hash||'#overview').slice(1),q:'',sort:null,every:+(LS.kEvery||30),busy:false,last:null,err:false};
+const today=()=>new Date().toISOString().slice(0,10),d10=v=>String(v||'').slice(0,10),num=v=>Number(v)||0,fmt=n=>Math.round(n*100)/100,lc=v=>String(v||'').toLowerCase();
+function toast(m,e){const d=document.createElement('div');d.textContent=m;if(e)d.className='e';$('#toast').append(d);setTimeout(()=>d.remove(),e?6000:3500)}
+/* ---------- API ---------- */
+async function call(url,init){const r=await fetch(url,init);const j=await r.json();if(j&&!Array.isArray(j)&&j.status==='ERROR'){const e=new Error(j.message);if(/session|log in|expired|disabled/i.test(j.message))logout(1);throw e}return j}
+const get=sh=>call(S.url+(S.url.includes('?')?'&':'?')+'sheet='+sh+'&authToken='+encodeURIComponent(S.token));
+const post=(action,data,x)=>call(S.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,data:data||{},authToken:S.token,...x})});
+/* ---------- Modules (map = sheet column -> field key) ---------- */
+const ST=['Pending','In Production','On Hold','Completed','Shipped','Cancelled'];
+const M={
+orders:{t:'Orders',sheet:'orders',perm:'orders'},
+production:{t:'Daily Production',sheet:'production',save:'UPSERT_PRODUCTION',del:'DELETE_PRODUCTION',pre:'PR-',map:['id','date','orderId','orderNo','department','qty','notes'],
+ f:[['date','Date','date'],['orderNo','Order No'],['department','Department','sel',['Cutting','Stitching','Finishing','Washing','Packing','Quality']],['qty','Output Qty','number'],['notes','Responsible / Note']]},
+fabric:{t:'Fabric Inventory',sheet:'fabric',save:'SAVE_FABRIC',upd:'UPDATE_FABRIC',del:'DELETE_FABRIC',map:['orderNo','supplier','fabricType','fabricQuality','gsm','color','colorCode','rollCount','receivedWeight','unit','cuttingUsed','_bal','warehouse','zone','rackNo','shelfNo','binPosition','status','remarks','physicalChallanImageJSON','fidReportImageJSON','date','srqNo','challanNo','fabricId'],
+ f:[['date','Date','date'],['orderNo','Order No'],['srqNo','SRQ No'],['challanNo','Challan No'],['supplier','Supplier'],['fabricType','Fabric Type','sel',['Interlock','Jersey','Rib','Fleece','French Terry','Pique','Thermal','Other']],['fabricQuality','Quality'],['gsm','GSM','number'],['color','Color'],['colorCode','Color Code'],['rollCount','Rolls','number'],['receivedWeight','Received Weight','number'],['unit','Unit','sel',['KG','MTR','YDS']],['cuttingUsed','Cutting Used','number'],['warehouse','Warehouse'],['rackNo','Rack'],['status','Status','sel',['Available','Reserved','Consumed','On Hold']],['remarks','Remarks']]},
+finance:{t:'Finance / Petty Cash',sheet:'finance',save:'UPSERT_FINANCE',del:'DELETE_FINANCE',pre:'FIN-',map:['id','date','type','category','amount','party','department','orderNo','purpose','receiptNo','receiptImageJSON','remarks','customNumber'],
+ f:[['date','Date','date'],['type','Type','sel',['Cash Out','Cash In']],['category','Category','sel',['Transport','Fuel','Courier','Production','Factory','Office','Stationery','Tea / Food','Maintenance','Electricity / Utilities','Samples','Garment Accessories','Fabric','Packing','Staff','Miscellaneous']],['amount','Amount','number'],['party','Paid To / Received From'],['department','Department'],['orderNo','Order No'],['purpose','Purpose'],['receiptNo','Receipt No'],['remarks','Remarks']]},
+gatepass:{t:'Gate Pass',sheet:'gatepass',save:'UPSERT_GATE_PASS',del:'DELETE_GATE_PASS',pre:'GP-',map:['passNo','date','movement','returnStatus','item','description','qty','unit','orderNo','purpose','party','person','vehicle','expectedReturn','status','returnDate','receivedQty','remarks','id','_lines'],
+ f:[['passNo','Gate Pass No'],['date','Date / Time','datetime-local'],['movement','Movement','sel',['OUT','IN']],['returnStatus','Return Status','sel',['Returnable','Non-Returnable']],['item','Item'],['description','Description'],['qty','Quantity','number'],['unit','Unit'],['orderNo','Order No'],['party','Sent To / From'],['person','Responsible'],['vehicle','Vehicle / Ref'],['expectedReturn','Expected Return','date'],['status','Gate Status','sel',['Open / Outside','Returned','Closed']],['returnDate','Actual Return','date'],['receivedQty','Received Qty','number'],['remarks','Remarks']]},
+sampleinv:{t:'Sample Inventory',sheet:'sampleinventory',save:'UPSERT_SAMPLE_INVENTORY',del:'DELETE_SAMPLE_INVENTORY',pre:'SI-',map:['id','date','category','ref','style','buyer','qty','status','location','notes','imageJSON'],
+ f:[['date','Date','date'],['category','Category'],['ref','Reference No'],['style','Style / Garment'],['buyer','Buyer / Party'],['qty','Quantity','number'],['status','Status'],['location','Location / Rack'],['notes','Notes']]},
+samples:{t:'Samples',sheet:'samples'},costing:{t:'Order Costing',sheet:'ordercosting'},patterns:{t:'Pattern Inventory',sheet:'patterninventory'},customers:{t:'Customers',sheet:'customers'}};
+const NAV=[['overview','Overview'],['orders','Orders'],['production','Production'],['fabric','Fabric'],['samples','Samples'],['sampleinv','Sample Stock'],['patterns','Patterns'],['gatepass','Gate Pass'],['finance','Finance'],['costing','Costing'],['customers','Customers'],['team','Team']];
+const OVERVIEW=['orders','production','fabric','finance','gatepass','samples'];
+/* ---------- Data ---------- */
+function norm(k,j){if(k==='customers'&&j.customers){const h=['Customer ID','Name','Contact','Phone','Email','Country','City','Address','Notes','Status'];return[h,...j.customers.map(c=>[c.customerId,c.name,c.contact,c.phone,c.email,c.country,c.city,c.address,c.notes,c.status])]}return Array.isArray(j)?j:[[]]}
+async function load(keys,quiet){if(S.busy)return;S.busy=true;paintSync();const ch=[];
+ try{await Promise.all(keys.map(async k=>{const j=norm(k,await get(M[k].sheet));const h=JSON.stringify(j).length+':'+JSON.stringify(j).slice(-300).length+j.length;
+  if(S.hash[k]!==undefined&&S.hash[k]!==h)ch.push(M[k].t);S.hash[k]=h;S.data[k]=j}));S.err=false;S.last=new Date();
+  if(ch.length&&quiet)toast('Live update: '+ch.join(', '));if(!quiet||ch.length)render()}
+ catch(e){S.err=true;toast(e.message,1)}finally{S.busy=false;paintSync()}}
+const need=()=>S.mod==='overview'?OVERVIEW:S.mod==='team'?[]:[S.mod==='orders'?'orders':S.mod];
+function paintSync(){const e=$('#sync');if(e)e.innerHTML=`<span class="dot ${S.err?'err':S.every?'on':''}"></span>${S.err?'Offline':S.busy?'Syncing…':S.last?'Synced '+S.last.toLocaleTimeString():'—'}`}
+let timer,pingT;function startLive(){clearInterval(timer);clearInterval(pingT);if(S.every)timer=setInterval(()=>{if(!document.hidden&&!$('#modal').classList.contains('on'))load(need(),1)},S.every*1000);
+ pingT=setInterval(()=>{if(!document.hidden&&S.token)post('USER_PRESENCE_PING').catch(()=>{})},45000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.token)load(need(),1)});
+/* ---------- Views ---------- */
+function rows(k){const d=S.data[k]||[[]];return{h:d[0]||[],r:d.slice(1).filter(r=>r.some(c=>c!==''))}}
+function bars(o,money){const e=Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,8),mx=Math.max(1,...e.map(x=>x[1]));return e.length?e.map(([k,v])=>`<div class="bar"><span title="${esc(k)}">${esc(k)}</span><span><i style="width:${v/mx*100}%"></i></span><span>${fmt(v).toLocaleString()}</span></div>`).join(''):'<small style="color:var(--mu)">No data</small>'}
+function orderGroups(){const{r}=rows('orders'),g={};r.forEach(x=>{const o=g[x[0]]=g[x[0]]||{no:x[0],po:x[1],date:d10(x[2]),del:d10(x[3]),buyer:x[4],item:x[5],colour:x[6],line:x[16],status:x[17],alt:x[19],st:{},raw:x};g[x[0]].st[x[7]]=num(x[15])});return Object.values(g)}
+function overview(){const og=orderGroups(),act=og.filter(o=>!/complet|ship|deliver|cancel/i.test(o.status)),P=rows('production').r,F=rows('fabric').r,Fi=rows('finance').r,G=rows('gatepass').r,Sm=rows('samples').r;
+ const t=today(),out=P.filter(r=>d10(r[1])===t).reduce((a,r)=>a+num(r[5]),0),bal=F.filter(r=>lc(r[9])==='kg').reduce((a,r)=>a+num(r[11]),0);
+ const cin=Fi.filter(r=>!/out/i.test(r[2])).reduce((a,r)=>a+num(r[4]),0),cout=Fi.filter(r=>/out/i.test(r[2])).reduce((a,r)=>a+num(r[4]),0);
+ const gp=G.filter(r=>/open|outside/i.test(r[14])).length,sp=Sm.filter(r=>!/approv|reject|cancel/i.test(r[6])).length;
+ const late=act.filter(o=>o.del&&o.del<t).length;
+ const days={};for(let i=13;i>=0;i--){days[new Date(Date.now()-i*864e5).toISOString().slice(5,10)]=0}P.forEach(r=>{const k=d10(r[1]).slice(5);if(k in days)days[k]+=num(r[5])});
+ const dep={},sta={},cat={};P.forEach(r=>dep[r[4]||'—']=(dep[r[4]||'—']||0)+num(r[5]));og.forEach(o=>sta[o.status||'—']=(sta[o.status||'—']||0)+1);Fi.filter(r=>/out/i.test(r[2])).forEach(r=>cat[r[3]||'—']=(cat[r[3]||'—']||0)+num(r[4]));
+ const k=(l,v,s)=>`<div class="card kpi"><small>${l}</small><b>${v}</b><small>${s||''}</small></div>`;
+ return`<div class="grid">${k('Active orders',act.length,og.length+' total')}${k('Output today',out.toLocaleString(),'pieces')}${k('Fabric balance',fmt(bal).toLocaleString(),'KG in stock')}${k('Cash balance',fmt(cin-cout).toLocaleString(),'In '+fmt(cin).toLocaleString()+' / Out '+fmt(cout).toLocaleString())}${k('Gate passes open',gp,'outside factory')}${k('Samples pending',sp,'')}${k('Overdue orders',`<span style="color:${late?'var(--bad)':'var(--ok)'}">${late}</span>`,'past delivery date')}</div>
+ <div class="two"><div class="card"><h3>Production – last 14 days</h3>${bars(days)}</div><div class="card"><h3>Output by department</h3>${bars(dep)}</div><div class="card"><h3>Orders by status</h3>${bars(sta)}</div><div class="card"><h3>Spending by category</h3>${bars(cat)}</div></div>`}
+function table(k){const M0=M[k];let h,r,extra='';
+ if(k==='orders'){h=['Order No','PO','Buyer','Item','Colour','Status','Line','Delivery','Cutting','Offline','Rejacet','Req','Progress'];r=orderGroups().map(o=>[o.no,o.po,o.buyer,o.item,o.colour,o.status,o.line,o.del,o.st.Cutting||0,o.st.Offline||0,o.st.Rejacet||0,o.st.Req||0,o.st.Req?Math.round((o.st.Cutting||0)/o.st.Req*100)+'%':'']);r.forEach((x,i)=>x._k=x[0])}
+ else{const d=rows(k);const keep=d.h.map((c,i)=>/json|image|data|link/i.test(c)?-1:i).filter(i=>i>=0);h=keep.map(i=>d.h[i]);r=d.r.map((x,ri)=>{const y=keep.map(i=>x[i]);y._row=x;y._i=ri+2;return y})}
+ const q=lc(S.q);if(q)r=r.filter(x=>x.some(c=>lc(c).includes(q)));
+ if(S.sort&&S.sort.k===k){const{c,d}=S.sort;r=[...r].sort((a,b)=>(isNaN(a[c])||isNaN(b[c])?String(a[c]).localeCompare(String(b[c])):a[c]-b[c])*d)}
+ const can=M0.save||k==='orders';
+ return`<div class="tools"><input id="q" placeholder="Search…" value="${esc(S.q)}">${can?`<button class="btn p" onclick="form('${k}')">+ New</button>`:''}<button class="btn" onclick="csv('${k}')">Export CSV</button><span style="margin-left:auto;color:var(--mu)">${r.length} rows</span></div>
+ <div class="tw"><table><thead><tr>${h.map((c,i)=>`<th onclick="srt('${k}',${i})">${esc(c)}${S.sort&&S.sort.k===k&&S.sort.c===i?(S.sort.d>0?' ▲':' ▼'):''}</th>`).join('')}${can?'<th></th>':''}</tr></thead><tbody>${r.map(x=>`<tr>${x.map((c,i)=>`<td title="${esc(c)}">${/status/i.test(h[i])&&c?`<span class="tag">${esc(c)}</span>`:/date|return/i.test(h[i])?esc(d10(c)):esc(c)}</td>`).join('')}${can?`<td><button class="btn s" onclick="form('${k}',${k==='orders'?`'${esc(x[0]).replace(/'/g,"\\'")}'`:x._i})">Edit</button></td>`:''}</tr>`).join('')||`<tr><td colspan="99">No records</td></tr>`}</tbody></table></div>`}
+async function team(){try{const j=await post('ADMIN_USER_PRESENCE_GET');$('#view').innerHTML=`<div class="tw"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last seen</th></tr></thead><tbody>${j.users.map(u=>`<tr><td>${esc(u.name)} (${esc(u.username)})</td><td>${esc(u.role)}</td><td><span class="tag" style="${u.status==='Online'?'':'background:var(--bg);color:var(--mu)'}">${u.status}</span></td><td>${u.lastSeen?new Date(u.lastSeen).toLocaleString():'Never'}</td></tr>`).join('')}</tbody></table></div>`}catch(e){$('#view').innerHTML='<div class="card">Team view needs an Admin account.<br><small>'+esc(e.message)+'</small></div>'}}
+function srt(k,c){const s=S.sort;S.sort={k,c,d:s&&s.k===k&&s.c===c?-s.d:1};render()}
+function csv(k){const el=[...document.querySelectorAll('table tr')].map(tr=>[...tr.children].slice(0,tr.children.length-(M[k].save||k==='orders'?1:0)).map(c=>'"'+c.textContent.replace(/"/g,'""')+'"').join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+el],{type:'text/csv'}));a.download=k+'-'+today()+'.csv';a.click()}
+/* ---------- Forms ---------- */
+function form(k,ref){const m=M[k];let o={},edit=ref!==undefined,fields=m.f;
+ if(k==='orders'){const g=orderGroups().find(x=>x.no===ref);fields=[['orderNo','Order No'],['poNo','PO No'],['date','Date','date'],['deliveryDate','Delivery Date','date'],['buyer','Buyer'],['item','Item'],['colour','Colour'],['line','Line'],['status','Status','sel',ST],['alterations','Alterations'],...['XS','S','M','L','XL','2XL','3XL'].map(s=>['sz_'+s,'Required qty '+s,'number'])];
+  if(g){const x=g.raw;let osd={};try{osd=JSON.parse(x[21]||'{}')}catch(e){}o={...osd,orderNo:x[0],poNo:x[1],date:d10(x[2]),deliveryDate:d10(x[3]),buyer:x[4],item:x[5],colour:x[6],line:x[16],status:x[17],specLink:x[18],alterations:x[19]};try{o.imageDataList=JSON.parse(x[20]||'[]')}catch(e){}
+   o.stages=osd.stages||{};if(!Object.keys(o.stages).length){o.stages={};orderRowsFor(ref).forEach(r=>{o.stages[r[7]]={XS:r[8],S:r[9],M:r[10],L:r[11],XL:r[12],'2XL':r[13],'3XL':r[14]}})}
+   Object.entries(o.stages.Req||{}).forEach(([s,v])=>o['sz_'+s]=v)}else{o={date:today(),status:'In Production'};edit=false}}
+ else if(edit){const row=rows(k).r[ref-2];m.map.forEach((key,i)=>o[key]=row[i]);if(k==='gatepass')try{o.lines=JSON.parse(o._lines||'[]')}catch(e){o.lines=[]};o.sheetRow=ref;['date','expectedReturn','returnDate'].forEach(f=>{if(o[f])o[f]=k==='gatepass'&&f==='date'?String(o[f]).slice(0,16):d10(o[f])})}
+ else o={date:k==='gatepass'?new Date().toISOString().slice(0,16):today()};
+ $('#mb').innerHTML=`<h3 style="margin-top:0">${edit||(k==='orders'&&ref)?'Edit':'New'} – ${m.t}</h3><div class="fg">${fields.map(([key,l,t,opt])=>`<div><label>${l}</label>${t==='sel'?`<select data-k="${key}">${[...new Set([o[key]||'',...opt])].map(v=>`<option ${v==o[key]?'selected':''}>${esc(v)}</option>`).join('')}</select>`:`<input data-k="${key}" type="${t||'text'}" value="${esc(o[key]??'')}" ${k==='orders'&&ref&&key==='orderNo'?'readonly':''}>`}</div>`).join('')}</div>
+ <div style="display:flex;gap:8px;margin-top:14px"><button class="btn p" id="sv">Save</button><button class="btn" onclick="closeM()">Cancel</button>${edit||(k==='orders'&&ref)?'<button class="btn d" style="margin-left:auto" id="dl">Delete</button>':''}</div>`;
+ $('#modal').classList.add('on');
+ $('#sv').onclick=async()=>{document.querySelectorAll('[data-k]').forEach(e=>o[e.dataset.k]=e.type==='number'?(e.value===''?'':Number(e.value)):e.value);
+  try{$('#sv').disabled=1;let act;
+   if(k==='orders'){o.stages=o.stages||{};o.stages.Req={...(o.stages.Req||{})};['XS','S','M','L','XL','2XL','3XL'].forEach(s=>{if(o['sz_'+s]!=='' &&o['sz_'+s]!==undefined)o.stages.Req[s]=o['sz_'+s]});['Cutting','Offline','Rejacet'].forEach(s=>o.stages[s]=o.stages[s]||{});act=ref&&orderGroups().some(x=>x.no===ref)?'UPDATE':'UPSERT'}
+   else{if(m.pre&&!o.id)o.id=m.pre+Date.now();if(k==='production'&&!o.orderId)o.orderId=o.orderNo;act=edit&&m.upd?m.upd:m.save}
+   const r=await post(act,o);if(r&&r.status==='ERROR')throw new Error(r.message);toast('Saved ✔');closeM();load([k==='orders'?'orders':k])}catch(e){toast(e.message,1);$('#sv').disabled=0}};
+ if($('#dl'))$('#dl').onclick=async()=>{if(!confirm('Delete this record permanently?'))return;try{const r=k==='orders'?await post('DELETE',{orderNo:ref}):await post(m.del,k==='fabric'?{sheetRow:ref}:{id:o.id});if(r&&r.status==='ERROR')throw new Error(r.message);toast('Deleted');closeM();load([k])}catch(e){toast(e.message,1)}}}
+const orderRowsFor=no=>rows('orders').r.filter(r=>r[0]===no);
+const closeM=()=>$('#modal').classList.remove('on');$('#modal').onclick=e=>{if(e.target.id==='modal')closeM()};
+/* ---------- Shell ---------- */
+function render(){const root=$('#root');if(!S.token||!S.url)return loginView();
+ if(!$('#view')){root.innerHTML=`<div class="app"><nav><h1>KOUR <span>●</span></h1>${NAV.map(([k,l])=>`<a data-m="${k}">${l}</a>`).join('')}</nav><main><div class="top"><h2 id="ttl"></h2><span class="sync" id="sync"></span><select id="ev" style="width:auto" title="Live sync interval">${[[0,'Manual'],[15,'15s'],[30,'30s'],[60,'1 min'],[120,'2 min']].map(([v,l])=>`<option value="${v}" ${v===S.every?'selected':''}>Live: ${l}</option>`).join('')}</select><button class="btn" id="rf">⟳ Refresh</button><button class="btn" id="th">◐</button><button class="btn" id="lo">${esc(S.user?.name||'User')} · Logout</button></div><div id="view"></div></main></div>`;
+  root.onclick=e=>{const a=e.target.closest('[data-m]');if(a){location.hash=a.dataset.m}};$('#rf').onclick=()=>load(need());$('#lo').onclick=()=>logout();
+  $('#ev').onchange=e=>{S.every=+e.target.value;LS.kEvery=S.every;startLive();paintSync()};$('#th').onclick=()=>{const d=document.documentElement;d.dataset.t=(d.dataset.t==='dark'||(!d.dataset.t&&matchMedia('(prefers-color-scheme:dark)').matches))?'light':'dark';LS.kTheme=d.dataset.t}}
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.m===S.mod));$('#ttl').textContent=(NAV.find(n=>n[0]===S.mod)||[])[1]||'';
+ const v=$('#view');const ready=S.mod==='team'||need().every(k=>S.data[k]);if(!ready){v.innerHTML='<div class="card">Loading…</div>';paintSync();return}
+ if(S.mod==='overview')v.innerHTML=overview();else if(S.mod==='team')team();else{const f=document.activeElement&&document.activeElement.id==='q';v.innerHTML=table(S.mod);const q=$('#q');q.oninput=e=>{S.q=e.target.value;const p=q.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)};if(f)q.focus()}paintSync()}
+function loginView(){$('#root').innerHTML=`<div class="login"><h1>KOUR <span style="color:var(--ac)">Dashboard</span></h1><div class="card"><div><label>Apps Script Web App URL</label><input id="u" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.url)}"></div><div><label>Username</label><input id="un"></div><div><label>Password</label><input id="pw" type="password"></div><button class="btn p" id="go">Log in</button><small style="color:var(--mu)">Uses your existing KOUR accounts. Only the URL and a 12-hour session token are stored in this browser.</small></div></div>`;
+ $('#go').onclick=async()=>{S.url=$('#u').value.trim();if(!S.url)return toast('Enter the Web App URL',1);try{let j=await post('LOGIN',{username:$('#un').value.trim(),password:$('#pw').value});
+  if(j.status==='NO_USERS')return toast('No Admin exists yet – create it in your original KOUR app first.',1);if(j.status!=='SUCCESS')throw new Error(j.message||'Login failed');
+  S.token=j.token;S.user=j.user;LS.kUrl=S.url;LS.kTok=S.token;LS.kUser=JSON.stringify(S.user);$('#root').innerHTML='';start()}catch(e){toast(e.message,1)}};$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#go').click()}}
+function logout(silent){if(S.token&&!silent)post('LOGOUT').catch(()=>{});S.token='';LS.removeItem('kTok');clearInterval(timer);clearInterval(pingT);$('#root').innerHTML='';render()}
+function route(){S.mod=NAV.some(n=>n[0]===(location.hash||'').slice(1))?location.hash.slice(1):'overview';S.q='';render();if(S.token)load(need())}
+function start(){startLive();route()}
+window.addEventListener('hashchange',route);if(LS.kTheme)document.documentElement.dataset.t=LS.kTheme;
+S.token&&S.url?start():render();
+</script></body></html>
